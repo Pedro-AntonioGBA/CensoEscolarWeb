@@ -10,6 +10,7 @@ import {
 } from 'react-bootstrap';
 import { FaPlus } from 'react-icons/fa';
 import { FaMagnifyingGlass } from 'react-icons/fa6';
+import { FaTrash } from "react-icons/fa";
 
 const InstituicaoEnsino = () => {
   let [instituicoesEnsino, setInstituicoesEnsino] = useState([]);
@@ -43,10 +44,55 @@ const InstituicaoEnsino = () => {
     setInstituicoesEnsino([...instituicoesEnsino, instituicaoEnsino]);
   };
 
-  const removerHandleClick = () => {
-    console.log('Removendo');
-    fetch('http://localhost:5000/instituicoesensino/1', { method: 'DELETE' });
-  };
+  const removerHandleClick = (id) => {
+  if (!window.confirm('Deseja realmente remover esta Instituição de Ensino?')) {
+    return;
+  }
+
+  // Itens criados só no estado local (botão "+") não têm id na API
+  if (id === undefined) {
+    setInstituicoesEnsino(
+      instituicoesEnsino.filter((ie) => ie.id !== undefined)
+    );
+    return;
+  }
+
+  fetch(`http://localhost:5000/instituicoesensino/${id}`, {
+    method: 'DELETE',
+  })
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`Status ${response.status}`);
+      }
+      // Remove a IE da lista local sem recarregar da API
+      setInstituicoesEnsino((anteriores) =>
+        anteriores.filter((ie) => ie.id !== id)
+      );
+    })
+    .catch((error) => {
+      console.log('Erro ao remover a IE.', error);
+    });
+};
+
+  {instituicoesEnsino.map((instituicaoEnsino, i) => {
+  return (
+    <tr key={instituicaoEnsino.id ?? `local-${i}`}>
+      <td>{i + 1}</td>
+      <td>{instituicaoEnsino.no_entidade}</td>
+      <td>
+        <OverlayTrigger placement="top" overlay={<Tooltip>Remover</Tooltip>}>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => removerHandleClick(instituicaoEnsino.id)}
+          >
+            <FaTrash />
+          </Button>
+        </OverlayTrigger>
+      </td>
+    </tr>
+  );
+})}
   return (
     <>
       <Row className="pt-4">
