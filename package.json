@@ -13,7 +13,10 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "bootstrap": "^5.3.8",
+<<<<<<< HEAD
     "json-server": "^1.0.0-beta.15",
+=======
+>>>>>>> c7b1750682deab839e67c5c3c6481db7c8c3abbb
     "react": "^19.2.8",
     "react-bootstrap": "^2.10.10",
     "react-dom": "^19.2.8",
