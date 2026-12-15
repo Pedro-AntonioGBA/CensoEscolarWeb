@@ -46,8 +46,6 @@ const InstituicaoEnsino = () => {
         return response.json();
       })
       .then((data) => {
-        // Registro de depuração: mostra quantas escolas chegaram (pode ser removido depois)
-        console.log('Quantidade recebida:', data.length);
         setInstituicoesEnsino(data);
       })
       .catch((error) => console.log('Erro na requisição da API.', error.message));
