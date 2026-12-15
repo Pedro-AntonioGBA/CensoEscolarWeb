@@ -3,96 +3,131 @@ import {
   Button,
   Col,
   Form,
-  OverlayTrigger,
   Modal,
+  OverlayTrigger,
   Row,
   Table,
   Tooltip,
 } from 'react-bootstrap';
-import { FaPlus, FaTrash } from 'react-icons/fa';
+import { FaPen, FaPlus, FaTrash } from 'react-icons/fa';
 import { FaMagnifyingGlass } from 'react-icons/fa6';
+
+const URL_API = 'http://localhost:5000/instituicoesensino';
+const URL_IBGE = 'https://servicodados.ibge.gov.br/api/v1/localidades';
+const CAMPOS_VAZIOS = {
+  no_entidade: '', co_entidade: '', no_uf: '', sg_uf: '', co_uf: '',
+  no_municipio: '', co_municipio: '', nu_ano_censo: '', qt_mat_bas: '',
+};
 
 const InstituicaoEnsino = () => {
   const [instituicoesEnsino, setInstituicoesEnsino] = useState([]);
-
   const [show, setShow] = useState(false);
-  const handleShow = () => setShow(!show);
+  const [ieEditando, setIeEditando] = useState(null);
+  const [form, setForm] = useState(CAMPOS_VAZIOS);
+  const [ufs, setUfs] = useState([]);
+  const [municipios, setMunicipios] = useState([]);
 
   const listarInstituicoesEnsino = () => {
-    fetch('http://localhost:5000/instituicoesensino?_page=1&_per_page=10')
+    fetch(`${URL_API}?_page=1&_per_page=10`)
       .then((response) => response.json())
-      .then((data) => {
-        setInstituicoesEnsino([...data]);
-      })
-      .catch((error) => {
-        console.log('Erro na requisição da API.', error);
-      });
+      .then((data) => setInstituicoesEnsino([...data]))
+      .catch(() => console.log('Erro na requisição da API.'));
   };
 
   useEffect(() => {
     listarInstituicoesEnsino();
+    fetch(`${URL_IBGE}/estados?orderBy=nome`)
+      .then((r) => r.json())
+      .then(setUfs);
   }, []);
 
 
-  const [instituicao, setInstituicao] = useState({
-    nome: '',
-    codigo: '',
-    municipio: '',
-    estado: '',
-    matriculas: '',
-    endereco: '',
-    tipo: ''
-  });
+  const buscarHandleClick = () => {};
 
-  const handleChange = (e) => {
-  const { name, value } = e.target;
 
-  setInstituicao({
-    ...instituicao,
-    [name]: value
-  });
+  const carregarMunicipios = (sigla) => {
+  if (!sigla) {
+    setMunicipios([]);
+    return;
+  }
+  fetch(`${URL_IBGE}/estados/${sigla}/municipios?orderBy=nome`)
+    .then((r) => r.json())
+    .then(setMunicipios);
 };
-  const buscarHandleClick = (event) => {};
 
-  const handleClickAdicionarIE = (event) => {
-    const instituicaoEnsino = {
-      no_entidade: 'IFPB - Campina Grande',
-      qt_mat_bas: 0,
+    const abrirModal = (ie = null) => {
+    setIeEditando(ie);
+    setForm(ie ? { ...CAMPOS_VAZIOS, ...ie } : CAMPOS_VAZIOS);
+    carregarMunicipios(ie?.sg_uf);
+    setShow(true);
     };
-    setInstituicoesEnsino([...instituicoesEnsino, instituicaoEnsino]);
+  const fecharModal = () => setShow(false);
+
+  const handleChange = (e) =>
+    setForm({ ...form, [e.target.name]: e.target.value });
+
+  const handleUfChange = (e) => {
+  const uf = ufs.find((u) => u.sigla === e.target.value);
+  setForm({
+    ...form,
+    sg_uf: uf?.sigla ?? '',
+    no_uf: uf?.nome ?? '',
+    co_uf: uf?.id ?? '',
+    co_municipio: '',
+    no_municipio: '',
+  });
+  carregarMunicipios(uf?.sigla);
+};
+
+  const handleMunicipioChange = (e) => {
+    const municipio = municipios.find((m) => String(m.id) === e.target.value);
+    setForm({
+      ...form,
+      co_municipio: municipio?.id ?? '',
+      no_municipio: municipio?.nome ?? '',
+    });
+  };
+
+  const handleSalvar = () => {
+    fetch(ieEditando ? `${URL_API}/${ieEditando.id}` : URL_API, {
+      method: ieEditando ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(form),
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Status ${response.status}`);
+        fecharModal();
+        listarInstituicoesEnsino();
+      })
+      .catch((error) => console.log('Erro ao salvar a IE.', error));
   };
 
   const removerHandleClick = (id) => {
-    if (!window.confirm('Deseja realmente remover esta Instituição de Ensino?')) {
-      return;
-    }
-
-    if (id === undefined) {
-      setInstituicoesEnsino((anteriores) =>
-        anteriores.filter((ie) => ie.id !== undefined)
-      );
-      return;
-    }
-
-    fetch(`http://localhost:5000/instituicoesensino/${id}`, {
-      method: 'DELETE',
-    })
+    fetch(`${URL_API}/${id}`, { method: 'DELETE' })
       .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Status ${response.status}`);
-        }
+        if (!response.ok) throw new Error(`Status ${response.status}`);
         setInstituicoesEnsino((anteriores) =>
-          anteriores.filter((ie) => ie.id !== id)
+          anteriores.filter((ie) => ie.id !== id),
         );
       })
-      .catch((error) => {
-        console.log('Erro ao remover a IE.', error);
-      });
+      .catch((error) => console.log('Erro ao remover a IE.', error));
   };
+
+  const campo = (nome, label, tipo = 'text') => (
+    <Form.Group className="mb-2" controlId={nome}>
+      <Form.Label>{label}</Form.Label>
+      <Form.Control
+        name={nome}
+        type={tipo}
+        value={form[nome]}
+        onChange={handleChange}
+      />
+    </Form.Group>
+  );
 
   return (
     <>
-      <Row className="pt-4">
+      <Row className="mb-2 pt-4">
         <Col xs="10" lg="10">
           <Form.Control type="text" placeholder="Busca" />
         </Col>
@@ -102,44 +137,14 @@ const InstituicaoEnsino = () => {
               <FaMagnifyingGlass />
             </Button>
           </OverlayTrigger>
-          <OverlayTrigger placement="top" overlay={<Tooltip>Adicionar</Tooltip>}>
-            <Button onClick={handleShow}>
+          <OverlayTrigger
+            placement="top"
+            overlay={<Tooltip>Adicionar</Tooltip>}
+          >
+            <Button type="button" onClick={() => abrirModal()}>
               <FaPlus />
             </Button>
           </OverlayTrigger>
-
-          <Modal show={show} onHide={handleShow}>
-        <Modal.Header closeButton>
-          <Modal.Title>Modal heading</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <Form>
-      <Form.Group className="mb-3" controlId="formBasicEmail">
-        <Form.Label>Email address</Form.Label>
-        <Form.Control type="email" placeholder="Enter email" />
-        <Form.Text className="text-muted">
-          We'll never share your email with anyone else.
-        </Form.Text>
-      </Form.Group>
-
-      <Form.Group className="mb-3" controlId="formBasicPassword">
-        <Form.Label>Password</Form.Label>
-        <Form.Control type="password" placeholder="Password" />
-      </Form.Group>
-      <Form.Group className="mb-3" controlId="formBasicCheckbox">
-        <Form.Check type="checkbox" label="Check me out" />
-      </Form.Group>
-    </Form>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={handleShow}>
-            Close
-          </Button>
-          <Button variant="primary" onClick={handleShow}>
-            Save Changes
-          </Button>
-        </Modal.Footer>
-      </Modal>
         </Col>
       </Row>
 
@@ -148,36 +153,112 @@ const InstituicaoEnsino = () => {
           <tr>
             <th>#</th>
             <th>Nome</th>
-            <th>Quantidade de Matrículas</th>
-            <th>Ações</th>
+            <th>Opções</th>
           </tr>
         </thead>
         <tbody>
-          {instituicoesEnsino.map((instituicaoEnsino, i) => {
-            return (
-              <tr key={instituicaoEnsino.id ?? `local-${i}`}>
-                <td>{i + 1}</td>
-                <td>{instituicaoEnsino.no_entidade}</td>
-                <td>{instituicaoEnsino.qt_mat_bas}</td>
-                <td>
-                  <OverlayTrigger
-                    placement="top"
-                    overlay={<Tooltip>Remover</Tooltip>}
+          {instituicoesEnsino.map((instituicaoEnsino, i) => (
+            <tr key={instituicaoEnsino.id ?? `local-${i}`}>
+              <td>{i + 1}</td>
+              <td>{instituicaoEnsino.no_entidade}</td>
+              <td>
+                <OverlayTrigger
+                  placement="top"
+                  overlay={<Tooltip>Editar</Tooltip>}
+                >
+                  <Button
+                    variant="warning"
+                    size="sm"
+                    className="me-1"
+                    onClick={() => abrirModal(instituicaoEnsino)}
                   >
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => removerHandleClick(instituicaoEnsino.id)}
-                    >
-                      <FaTrash />
-                    </Button>
-                  </OverlayTrigger>
-                </td>
-              </tr>
-            );
-          })}
+                    <FaPen />
+                  </Button>
+                </OverlayTrigger>
+                <OverlayTrigger
+                  placement="top"
+                  overlay={<Tooltip>Remover</Tooltip>}
+                >
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => removerHandleClick(instituicaoEnsino.id)}
+                  >
+                    <FaTrash />
+                  </Button>
+                </OverlayTrigger>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </Table>
+
+      <Modal show={show} onHide={fecharModal} size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>
+            {ieEditando ? 'Editar Instituição de Ensino' : 'Nova Instituição de Ensino'}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form>
+            <Row>
+              <Col md={9}>{campo('no_entidade', 'Nome da IE')}</Col>
+              <Col md={3}>{campo('co_entidade', 'Código da IE')}</Col>
+            </Row>
+            <Row>
+              <Col md={4}>
+                <Form.Group className="mb-2" controlId="sg_uf">
+                  <Form.Label>UF</Form.Label>
+                  <Form.Select
+                    name="sg_uf"
+                    value={form.sg_uf}
+                    onChange={handleUfChange}
+                  >
+                    <option value="">Selecione...</option>
+                    {ufs.map((uf) => (
+                      <option key={uf.id} value={uf.sigla}>
+                        {uf.nome}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+              <Col md={8}>
+                <Form.Group className="mb-2" controlId="co_municipio">
+                  <Form.Label>Município</Form.Label>
+                  <Form.Select
+                    name="co_municipio"
+                    value={form.co_municipio}
+                    onChange={handleMunicipioChange}
+                    disabled={!form.sg_uf}
+                  >
+                    <option value="">Selecione...</option>
+                    {municipios.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nome}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+            </Row>
+            <Row>
+              <Col md={6}>{campo('nu_ano_censo', 'Ano do censo', 'number')}</Col>
+              <Col md={6}>
+                {campo('qt_mat_bas', 'Matrículas na educação básica', 'number')}
+              </Col>
+            </Row>
+          </Form>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={fecharModal}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={handleSalvar}>
+            Salvar
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </>
   );
 };
