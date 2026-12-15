@@ -13,7 +13,7 @@ import { FaPen, FaPlus, FaTrash } from 'react-icons/fa';
 import { FaMagnifyingGlass } from 'react-icons/fa6';
 
 const URL_API = 'http://localhost:5000/instituicoesensino';
-const URL_IBGE = 'https://servicodados.ibge.gov.br/api/v1/localidades';
+const URL_UFS = 'http://localhost:5000';
 const CAMPOS_VAZIOS = {
   no_entidade: '', co_entidade: '', no_uf: '', sg_uf: '', co_uf: '',
   no_municipio: '', co_municipio: '', nu_ano_censo: '', qt_mat_bas: '',
@@ -27,30 +27,40 @@ const InstituicaoEnsino = () => {
   const [ufs, setUfs] = useState([]);
   const [municipios, setMunicipios] = useState([]);
 
-  const listarInstituicoesEnsino = () => {
-    fetch(`${URL_API}?_page=1&_per_page=10`)
-      .then((response) => response.json())
-      .then((data) => setInstituicoesEnsino([...data]))
-      .catch(() => console.log('Erro na requisição da API.'));
-  };
-
-  useEffect(() => {
-    listarInstituicoesEnsino();
-    fetch(`${URL_IBGE}/estados?orderBy=nome`)
-      .then((r) => r.json())
-      .then(setUfs);
-  }, []);
+const listarInstituicoesEnsino = () => {
+  const url = `${URL_API}?_limit=10`;
+  fetch(url)
+    .then((response) => {
+      if (!response.ok) throw new Error(`Status ${response.status} em ${url}`);
+      return response.json();
+    })
+    .then((data) => {
+      console.log('Quantidade recebida:', data.length);
+      setInstituicoesEnsino(data);
+    })
+    .catch((error) => console.log('Erro na requisição da API.', error.message));
+};
+useEffect(() => {
+  listarInstituicoesEnsino();
+  fetch(`${URL_UFS}/estados?_sort=nome`)
+    .then((r) => {
+      if (!r.ok) throw new Error(`Status ${r.status} em estados`);
+      return r.json();
+    })
+    .then(setUfs)
+    .catch((error) => console.log('Erro ao carregar as UFs.', error.message));
+}, []);
 
 
   const buscarHandleClick = () => {};
 
 
-  const carregarMunicipios = (sigla) => {
-  if (!sigla) {
+  const carregarMunicipios = (ufId) => {
+  if (!ufId) {
     setMunicipios([]);
     return;
   }
-  fetch(`${URL_IBGE}/estados/${sigla}/municipios?orderBy=nome`)
+  fetch(`${URL_UFS}/municipios?uf_id=${ufId}&_sort=nome`)
     .then((r) => r.json())
     .then(setMunicipios);
 };
@@ -58,7 +68,7 @@ const InstituicaoEnsino = () => {
     const abrirModal = (ie = null) => {
     setIeEditando(ie);
     setForm(ie ? { ...CAMPOS_VAZIOS, ...ie } : CAMPOS_VAZIOS);
-    carregarMunicipios(ie?.sg_uf);
+    carregarMunicipios(ie?.co_uf);
     setShow(true);
     };
   const fecharModal = () => setShow(false);
@@ -76,7 +86,7 @@ const InstituicaoEnsino = () => {
     co_municipio: '',
     no_municipio: '',
   });
-  carregarMunicipios(uf?.sigla);
+  carregarMunicipios(uf?.id);
 };
 
   const handleMunicipioChange = (e) => {
